@@ -18,6 +18,8 @@
   // The same goes for its icon sheet: hand over a substitute with the same names.
   var realFetch = window.fetch;
   window.fetch = function (u, o) {
+    // Error reports from this page would only be noise for the player's developers.
+    if (/\.ingest\.sentry\.io\//.test(typeof u === 'string' ? u : '')) return Promise.resolve(new Response('{}'));
     return realFetch.call(window, /\/images\/sprite\.svg$/.test(typeof u === 'string' ? u : '') ? home + 'icons.svg' + V : u, o);
   };
   // The sign-in page refuses to load in a frame: open it in the whole window and come back here.
