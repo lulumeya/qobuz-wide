@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Wide player</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#121212}
+iframe{border:0;position:absolute;top:0;left:0;transform-origin:0 0}</style></head><body>
+<iframe id="f" allow="autoplay; encrypted-media; fullscreen"></iframe>
+<script>
+// The web player needs a viewport of at least 1024px, so render it wider and scale it down.
+var MIN_WIDTH = 1040, f = document.getElementById('f'), retried = 0;
+function fit() {
+  var w = Math.max(MIN_WIDTH, innerWidth), s = innerWidth / w;
+  f.style.width = w + 'px'; f.style.height = innerHeight / s + 'px'; f.style.transform = 'scale(' + s + ')';
+}
+addEventListener('resize', fit); fit();
+// The player rewrites its own path, so a reload inside the frame lands on a 404: open it again.
+f.addEventListener('load', function () {
+  var d = f.contentDocument;
+  if (d && !d.getElementById('root') && retried++ < 3) f.src = 'frame.html';
+});
+// Find the current player version first: the player only starts if its script loads with the page.
+(async function () {
+  var urls = ['https://raw.githubusercontent.com/lulumeya/qobuz-wide/main/version.json', 'version.json'];
+  for (var url of urls) {
+    try {
+      var r = await fetch(url, { cache: 'no-cache' }), v = r.ok && (await r.json()).bundle;
+      if (/^\/resources\/[\w.-]+\/bundle\.js$/.test(v)) { window.BUNDLE = 'https://play.qobuz.com' + v; break; }
+    } catch (e) { console.warn('version source failed', url); }
+  }
+  f.src = 'frame.html' + location.search;
+  // The sign-in code is single use: drop it from the address so a reload does not send it again.
+  if (location.search) history.replaceState(null, '', location.pathname);
+})();
+</script></body></html>

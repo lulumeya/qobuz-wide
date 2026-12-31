@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html class="ui-root"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Player</title>
+<script>
+(function () {
+  var home = new URL('./', location.href).href, origin = location.origin;
+  // The player's host does not share its icon fonts, so use substitutes under the same names.
+  window.__FONTS__ = ['QobuzApp', 'QobuzIcons'].map(function (n) {
+    return '@font-face{font-family:' + n + ';src:url("' + home + 'fonts/' + n + '.woff2") format("woff2")}';
+  }).join('');
+  // <base> below points at the player's host, so resolve history URLs against this origin instead.
+  ['pushState', 'replaceState'].forEach(function (k) {
+    var orig = history[k];
+    history[k] = function (s, t, u) { return u == null ? orig.call(history, s, t) : orig.call(history, s, t, new URL(u, origin).href); };
+  });
+  history.replaceState(null, '', '/discover' + location.search);
+  // The sign-in page refuses to load in a frame: open it in the whole window and come back here.
+  if (window.navigation) navigation.addEventListener('navigate', function (e) {
+    var u = new URL(e.destination.url);
+    if (u.origin !== 'https://www.qobuz.com' || u.pathname.indexOf('/signin') !== 0) return;
+    e.preventDefault();
+    u.searchParams.set('redirect_url', home);
+    top.location.href = u.href;
+  });
+  window.dataLayer = []; window.runAsyncGTM = window.aa = window.SparrowLauncher = function () {};
+  // The player reads this device summary at startup and silently stops without it.
+  window.obs = { deviceCapability: 'moderate', connectionCapability: 'moderate', deliveryMode: 'cautious', conservationPreference: 'neutral',
+    ramBucket: navigator.deviceMemory || 4, ramCategory: 'medium', cpuBucket: navigator.hardwareConcurrency || 4, cpuCategory: 'medium' };
+  window.__ENVIRONMENT__ = 'production';
+})();
+</script>
+<base href="https://play.qobuz.com/">
+<link rel="stylesheet" href="/legacy/assets/css/legacy.css"><link rel="stylesheet" href="/assets/css/main.css">
+<script>document.write('<style>' + __FONTS__ + '</style>');</script>
+</head><body class="ui-root"><div id="root" class="ui-root"></div>
+<script>
+if (parent.BUNDLE) document.write('<script src="' + parent.BUNDLE + '"><\/script>');
+else document.getElementById('root').textContent = 'Could not find the player version.';
+</script></body></html>
