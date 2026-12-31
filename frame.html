@@ -34,6 +34,6 @@
 <script>document.write('<style>' + __FONTS__ + '</style>');</script>
 </head><body class="ui-root"><div id="root" class="ui-root"></div>
 <script>
-if (parent.BUNDLE) document.write('<script src="' + parent.BUNDLE + '"><\/script>');
+if (parent.BUNDLE) document.body.appendChild(document.createElement('script')).src = parent.BUNDLE;
 else document.getElementById('root').textContent = 'Could not find the player version.';
 </script></body></html>
