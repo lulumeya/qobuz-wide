@@ -3,10 +3,11 @@
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Player</title>
 <script>
 (function () {
-  var home = new URL('./', location.href).href, origin = location.origin;
+  // Raise V when the icons or fonts change, so stored copies are not used.
+  var V = '?v=2', home = new URL('./', location.href).href, origin = location.origin;
   // The player's host does not share its icon fonts, so use substitutes under the same names.
   window.__FONTS__ = ['QobuzApp', 'QobuzIcons'].map(function (n) {
-    return '@font-face{font-family:' + n + ';src:url("' + home + 'fonts/' + n + '.woff2") format("woff2")}';
+    return '@font-face{font-family:' + n + ';src:url("' + home + 'fonts/' + n + '.woff2' + V + '") format("woff2")}';
   }).join('');
   // <base> below points at the player's host, so resolve history URLs against this origin instead.
   ['pushState', 'replaceState'].forEach(function (k) {
@@ -14,6 +15,11 @@
     history[k] = function (s, t, u) { return u == null ? orig.call(history, s, t) : orig.call(history, s, t, new URL(u, origin).href); };
   });
   history.replaceState(null, '', '/discover' + location.search);
+  // The same goes for its icon sheet: hand over a substitute with the same names.
+  var realFetch = window.fetch;
+  window.fetch = function (u, o) {
+    return realFetch.call(window, /\/images\/sprite\.svg$/.test(typeof u === 'string' ? u : '') ? home + 'icons.svg' + V : u, o);
+  };
   // The sign-in page refuses to load in a frame: open it in the whole window and come back here.
   if (window.navigation) navigation.addEventListener('navigate', function (e) {
     var u = new URL(e.destination.url);
@@ -24,16 +30,22 @@
   });
   window.dataLayer = []; window.runAsyncGTM = window.aa = window.SparrowLauncher = function () {};
   // The player reads this device summary at startup and silently stops without it.
-  window.obs = { deviceCapability: 'moderate', connectionCapability: 'moderate', deliveryMode: 'cautious', conservationPreference: 'neutral',
+  // 'weak' makes it skip animations and image fades.
+  window.obs = { deviceCapability: 'weak', connectionCapability: 'moderate', deliveryMode: 'cautious', conservationPreference: 'neutral',
     ramBucket: navigator.deviceMemory || 4, ramCategory: 'medium', cpuBucket: navigator.hardwareConcurrency || 4, cpuCategory: 'medium' };
   window.__ENVIRONMENT__ = 'production';
 })();
 </script>
 <base href="https://play.qobuz.com/">
+<link rel="preconnect" href="https://www.qobuz.com" crossorigin><link rel="preconnect" href="https://static.qobuz.com">
+<script>if (parent.BUNDLE) document.write('<link rel="preload" as="script" href="' + parent.BUNDLE + '">');</script>
 <link rel="stylesheet" href="/legacy/assets/css/legacy.css"><link rel="stylesheet" href="/assets/css/main.css">
 <script>document.write('<style>' + __FONTS__ + '</style>');</script>
 </head><body class="ui-root"><div id="root" class="ui-root"></div>
 <script>
-if (parent.BUNDLE) document.body.appendChild(document.createElement('script')).src = parent.BUNDLE;
-else document.getElementById('root').textContent = 'Could not find the player version.';
+if (parent.BUNDLE) {
+  var s = document.createElement('script');
+  s.onerror = parent.bundleFailed; s.onload = function () { setTimeout(parent.bundleLoaded, 5000); };
+  s.src = parent.BUNDLE; document.body.appendChild(s);
+} else document.getElementById('root').textContent = 'Could not find the player version.';
 </script></body></html>

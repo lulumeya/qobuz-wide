@@ -1,33 +1,58 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Wide player</title>
-<style>html,body{margin:0;height:100%;overflow:hidden;background:#121212}
+<link rel="icon" href="data:,">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#121212;color:#fff;font-family:sans-serif}
 iframe{border:0;position:absolute;top:0;left:0;transform-origin:0 0}</style></head><body>
 <iframe id="f" allow="autoplay; encrypted-media; fullscreen"></iframe>
 <script>
-// The web player needs a viewport of at least 1024px, so render it wider and scale it down.
-var MIN_WIDTH = 1040, f = document.getElementById('f'), retried = 0;
+// The web player asks to install the app below 1024px and hides its tab names up to 1065px,
+// so render it wider and scale it down.
+var MIN_WIDTH = 1080, HOST = 'https://play.qobuz.com', STORE = 'qobuz-wide-1', KEY = 'qobuz-wide-bundle';
+var f = document.getElementById('f'), search = location.search, retried = 0, failed = 0;
 function fit() {
   var w = Math.max(MIN_WIDTH, innerWidth), s = innerWidth / w;
-  f.style.width = w + 'px'; f.style.height = innerHeight / s + 'px'; f.style.transform = 'scale(' + s + ')';
+  f.style.width = w + 'px'; f.style.height = innerHeight / s + 'px'; f.style.transform = s < 1 ? 'scale(' + s + ')' : 'none';
 }
 addEventListener('resize', fit); fit();
+async function latest() {
+  for (var url of ['https://raw.githubusercontent.com/lulumeya/qobuz-wide/main/version.json', 'version.json']) {
+    try {
+      var r = await fetch(url, { cache: 'no-cache' }), v = r.ok && (await r.json()).bundle;
+      if (/^\/resources\/[\w.-]+\/bundle\.js$/.test(v)) return v;
+    } catch (e) { console.warn('version source failed', url); }
+  }
+}
+function open(v) { window.BUNDLE = v && HOST + v; f.src = 'frame.html' + search; }
+// Store what the player needs, and switch to a new version only once it is on the device.
+async function keep(v) {
+  var c = await caches.open(STORE), url = HOST + v;
+  if (!await c.match(url)) {
+    await c.put(url, await fetch(url, { mode: 'no-cors', cache: 'force-cache' }));
+    for (var k of await c.keys()) if (k.url.indexOf(HOST + '/resources/') === 0 && k.url !== url && k.url !== window.BUNDLE) await c.delete(k);
+  }
+  localStorage.setItem(KEY, v);
+}
 // The player rewrites its own path, so a reload inside the frame lands on a 404: open it again.
 f.addEventListener('load', function () {
   var d = f.contentDocument;
   if (d && !d.getElementById('root') && retried++ < 3) f.src = 'frame.html';
 });
-// Find the current player version first: the player only starts if its script loads with the page.
+// Called by the frame when the script does not load, for example because that version was removed.
+window.bundleFailed = async function () {
+  if (failed++) { f.remove(); document.body.append('Could not load the player. Please try again later.'); return; }
+  localStorage.removeItem(KEY); if (window.caches) await caches.delete(STORE);
+  open(await latest());
+};
+// Called by the frame once the player is running.
+window.bundleLoaded = async function () {
+  try { var v = await latest(); if (v && window.caches) await keep(v); } catch (e) { console.warn('could not store the player', e); }
+};
 (async function () {
-  var urls = ['https://raw.githubusercontent.com/lulumeya/qobuz-wide/main/version.json', 'version.json'];
-  for (var url of urls) {
-    try {
-      var r = await fetch(url, { cache: 'no-cache' }), v = r.ok && (await r.json()).bundle;
-      if (/^\/resources\/[\w.-]+\/bundle\.js$/.test(v)) { window.BUNDLE = 'https://play.qobuz.com' + v; break; }
-    } catch (e) { console.warn('version source failed', url); }
-  }
-  f.src = 'frame.html' + location.search;
+  if (navigator.serviceWorker) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('no offline copy', e); });
+  open(localStorage.getItem(KEY) || await latest());
   // The sign-in code is single use: drop it from the address so a reload does not send it again.
-  if (location.search) history.replaceState(null, '', location.pathname);
+  if (search) history.replaceState(null, '', location.pathname);
+  search = '';
 })();
 </script></body></html>
